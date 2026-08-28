@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>xkode — Web Code Agent (opencode clone)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="./styles.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◼</text></svg>" />
+</head>
+<body>
+<div id="app">
+
+  <!-- ══════════ SIDEBAR ══════════ -->
+  <aside id="sidebar">
+    <div class="sb-brand">
+      <div class="logo">◼</div>
+      <div class="brand-txt">
+        <b>xkode</b>
+        <span>web code agent</span>
+      </div>
+      <button class="icon-btn" id="btnCollapse" title="Collapse sidebar">«</button>
+    </div>
+
+    <button class="new-session" id="btnNewSession">＋ &nbsp;New session</button>
+
+    <div class="sb-section">
+      <div class="sb-label">Sessions</div>
+      <div id="sessionList" class="session-list"></div>
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Provider</div>
+      <select id="providerSel" class="field"></select>
+
+      <div class="sb-label mt">Endpoint template</div>
+      <input id="baseUrlInp" class="field mono" spellcheck="false" placeholder="https://api.xkiro.com/v1" />
+
+      <div class="sb-label mt">API key</div>
+      <div class="key-row">
+        <input id="apiKeyInp" class="field mono" type="password" placeholder="sk-..." spellcheck="false" />
+        <button class="icon-btn" id="btnEye" title="Show / hide">👁</button>
+      </div>
+
+      <label class="chk"><input type="checkbox" id="corsChk" /> <span>Route via CORS proxy</span></label>
+      <input id="corsInp" class="field mono tiny" spellcheck="false"
+             placeholder="https://xyzcorsproxy.blomsakalaka.workers.dev" />
+    </div>
+
+    <div class="sb-section">
+      <div class="sb-label">Agent</div>
+      <label class="chk"><input type="checkbox" id="toolsChk" checked /> <span>Tool calling (agent mode)</span></label>
+      <label class="chk"><input type="checkbox" id="streamChk" checked /> <span>Stream response</span></label>
+      <label class="chk"><input type="checkbox" id="autoRunChk" checked /> <span>Auto-run tool loop</span></label>
+      <div class="sb-label mt">Max agent steps <span id="stepsVal" class="pill">12</span></div>
+      <input id="stepsRange" type="range" min="1" max="40" value="12" />
+      <div class="sb-label mt">Temperature <span id="tempVal" class="pill">0.3</span></div>
+      <input id="tempRange" type="range" min="0" max="20" value="3" />
+    </div>
+
+    <div class="sb-foot">
+      <button class="ghost-btn" id="btnExport">⤓ Export</button>
+      <button class="ghost-btn" id="btnWipe">✖ Reset</button>
+    </div>
+  </aside>
+
+  <!-- ══════════ MAIN ══════════ -->
+  <main id="main">
+
+    <!-- toolbar -->
+    <div id="toolbar">
+      <button class="icon-btn only-mobile" id="btnOpenSidebar">☰</button>
+
+      <div class="combo" id="modelCombo">
+        <button class="combo-btn" id="modelBtn">
+          <span class="dot" id="modelDot"></span>
+          <span class="combo-label" id="modelLabel">qwen/qwen3.8-max</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="combo-pop" id="modelPop" hidden>
+          <div class="combo-search">
+            <span>⌕</span>
+            <input id="modelSearch" placeholder="Search model… (qwen3.8-max, kimi-k3, deepseek-v4-flash-0731)" spellcheck="false" />
+            <button class="mini" id="btnRefreshModels" title="Fetch live catalog (GET /v1/models)">⟳</button>
+          </div>
+          <div class="combo-filters" id="modelFilters"></div>
+          <div class="combo-list" id="modelList"></div>
+          <div class="combo-foot"><span id="modelCount">0 models</span><span id="modelSrc">catalog: bundled</span></div>
+        </div>
+      </div>
+
+      <div class="combo" id="effortCombo">
+        <button class="combo-btn small" id="effortBtn">
+          <span class="combo-sub">effort</span>
+          <span class="combo-label" id="effortLabel">max</span>
+          <span class="caret">▾</span>
+        </button>
+        <div class="combo-pop narrow" id="effortPop" hidden>
+          <div class="combo-list" id="effortList"></div>
+          <div class="combo-foot"><span id="effortHint">—</span></div>
+        </div>
+      </div>
+
+      <div class="tb-spacer"></div>
+
+      <div class="seg" id="viewSeg">
+        <button data-view="chat" class="on">Chat</button>
+        <button data-view="split">Split</button>
+        <button data-view="work">Workspace</button>
+      </div>
+
+      <button class="tb-btn" id="btnPing" title="Test connection">◉ Ping</button>
+      <span class="status" id="statusPill">idle</span>
+    </div>
+
+    <div id="stage">
+      <!-- chat -->
+      <section id="chatPane">
+        <div id="messages"></div>
+        <div id="composer">
+          <div class="cmp-tags" id="cmpTags"></div>
+          <textarea id="input" rows="1" placeholder="Ask the agent to build something…  (Enter = send, Shift+Enter = newline, / = commands)"></textarea>
+          <div class="cmp-bar">
+            <div class="cmp-left">
+              <button class="chip" data-prompt="Buatkan landing page HTML+CSS responsif di file index.html lalu tampilkan preview.">⚡ Landing page</button>
+              <button class="chip" data-prompt="Refactor semua file di workspace, jelaskan perubahannya, lalu tulis ulang filenya.">🛠 Refactor</button>
+              <button class="chip" data-prompt="Tulis unit test JavaScript untuk kode di workspace lalu jalankan dengan run_javascript.">✓ Tests</button>
+            </div>
+            <div class="cmp-right">
+              <span class="hint mono" id="ctxHint">0 msg</span>
+              <button id="btnStop" class="stop-btn" hidden>■ Stop</button>
+              <button id="btnSend" class="send-btn">Send ⏎</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- workspace -->
+      <section id="workPane">
+        <div class="wk-tabs">
+          <button class="on" data-tab="files">Files</button>
+          <button data-tab="editor">Editor</button>
+          <button data-tab="preview">Preview</button>
+          <button data-tab="logs">Logs</button>
+          <div class="wk-actions">
+            <button class="mini" id="btnNewFile">＋ file</button>
+            <button class="mini" id="btnDownloadZip">⤓ zip</button>
+          </div>
+        </div>
+        <div class="wk-body">
+          <div class="wk-view on" data-view="files"><div id="fileTree" class="file-tree"></div></div>
+          <div class="wk-view" data-view="editor">
+            <div class="ed-head"><span id="edName" class="mono">— no file —</span><button class="mini" id="btnSaveFile">Save</button></div>
+            <textarea id="editor" class="mono" spellcheck="false"></textarea>
+          </div>
+          <div class="wk-view" data-view="preview">
+            <div class="ed-head"><span class="mono" id="prevName">index.html</span><button class="mini" id="btnRunPreview">▶ Run</button></div>
+            <iframe id="preview" sandbox="allow-scripts allow-modals allow-forms"></iframe>
+          </div>
+          <div class="wk-view" data-view="logs"><pre id="logs" class="mono"></pre></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="./app.js"></script>
+</body>
+</html>
